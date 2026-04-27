@@ -41,7 +41,7 @@ portcast/
 │   └── core/
 │       ├── config.py            # Settings via pydantic-settings
 │       ├── database.py          # Engine, session factory, WAL setup
-│       └── exceptions.py        # Domain exceptions + HTTP handlers
+│       └── exceptions.py        # Domain exceptions (handlers wired in main.py)
 ├── tests/
 │   ├── conftest.py              # Shared fixtures: in-memory DB, mock HTTP client
 │   ├── unit/                    # Service-layer tests, all deps mocked
@@ -62,8 +62,8 @@ Chosen for its async-native design, automatic OpenAPI docs, and Pydantic v2 vali
 **Storage — SQLite with WAL mode**
 SQLite is a valid persistent storage layer for this scale and requires no separate service. WAL (Write-Ahead Logging) mode is enabled on startup via a single pragma, allowing reads to proceed concurrently during a write — so `/search` and `/dictionary` are never blocked by a `/fetch`. At production scale this would be replaced with Cloud SQL (PostgreSQL).
 
-**Search — SQL LIKE with AND/OR logic**
-Search filters are built as `LIKE '%word%'` conditions joined with SQLAlchemy's `and_()` or `or_()`. This is clear, maintainable, and sufficient for the dataset size. At production scale, PostgreSQL's `tsvector` + `GIN` index would give sub-millisecond full-text search without application-level filtering.
+**Search — two-pass word-boundary matching**
+A broad OR-LIKE query pulls candidate rows from SQLite (fast, index-friendly). A second pass in Python applies `re.search(r'\bword\b')` to enforce whole-word boundaries, preventing substring false-positives (e.g. searching "shop" would otherwise match "grasshopper"). SQLite has no native async-compatible REGEXP support via `aiosqlite`, so the boundary check runs in Python on the already-small candidate set. At production scale, PostgreSQL's `tsvector` + `GIN` index would replace both passes with sub-millisecond full-text search.
 
 **HTTP client — single lifespan AsyncClient**
 A single `httpx.AsyncClient` is created at app startup and stored on `app.state`. This keeps the TCP connection pool alive across requests, avoiding per-request handshake overhead. The client is passed into third-party classes via FastAPI's dependency injection and closed cleanly on shutdown.
@@ -104,17 +104,33 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # Run all tests
-pytest
+python -m pytest tests/ -v
 
 # Run with coverage report
-pytest --cov=app --cov-report=term-missing
+python -m pytest tests/ --cov=app --cov-report=term-missing
 
 # Run only unit tests
-pytest tests/unit/
+python -m pytest tests/unit/
 
 # Run only integration tests
-pytest tests/integration/
+python -m pytest tests/integration/
 ```
+
+> **Note:** use `python -m pytest` rather than bare `pytest` to ensure the test runner uses the active virtual environment's interpreter, especially if you have conda or multiple Python versions on your PATH.
+
+---
+
+## Configuration
+
+All settings are read from environment variables (or a `.env` file). Copy `.env.example` to `.env` to get started — the defaults work out of the box for local development.
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | `sqlite+aiosqlite:///./data/paragraphs.db` | SQLAlchemy async DB URL |
+| `METAPHORPSUM_BASE_URL` | `http://metaphorpsum.com` | Base URL for the paragraph source |
+| `DICTIONARY_BASE_URL` | `https://api.dictionaryapi.dev/api/v2/entries/en` | Base URL for definitions |
+| `HTTP_TIMEOUT` | `10.0` | Timeout in seconds for outbound HTTP requests |
+| `HTTP_RETRIES` | `2` | Unused by current clients; reserved for retry middleware |
 
 ---
 
