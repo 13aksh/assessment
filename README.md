@@ -134,69 +134,35 @@ All settings are read from environment variables (or a `.env` file). Copy `.env.
 
 ---
 
-## Deployment on GCP
-
-### Prerequisites
-- GCP project with billing enabled
-- `gcloud` CLI authenticated (`gcloud auth login`)
-- Docker installed locally
-
-### 1. Build and push the image
-
-```bash
-export PROJECT_ID=your-gcp-project-id
-export REGION=asia-south1
-export IMAGE=gcr.io/$PROJECT_ID/portcast-api
-
-docker build -t $IMAGE .
-docker push $IMAGE
-```
-
-Or using Artifact Registry (recommended):
-
-```bash
-export IMAGE=$REGION-docker.pkg.dev/$PROJECT_ID/portcast/api
-
-gcloud artifacts repositories create portcast \
-  --repository-format=docker \
-  --location=$REGION
-
-gcloud auth configure-docker $REGION-docker.pkg.dev
-docker build -t $IMAGE .
-docker push $IMAGE
-```
-
-### 2. Deploy to Cloud Run
-
-```bash
-gcloud run deploy portcast-api \
-  --image $IMAGE \
-  --region $REGION \
-  --platform managed \
-  --allow-unauthenticated \
-  --port 8000 \
-  --set-env-vars DATABASE_URL=sqlite+aiosqlite:///./data/paragraphs.db
-```
-
-> **Note:** Cloud Run is stateless. For a persistent SQLite file in production, mount a Cloud Filestore NFS volume or — preferably — migrate to Cloud SQL (PostgreSQL). The application code requires no changes for the PostgreSQL migration beyond updating `DATABASE_URL`.
-
-### 3. Verify deployment
-
-```bash
-gcloud run services describe portcast-api --region $REGION --format 'value(status.url)'
-# Visit <url>/docs to confirm the API is live
-```
-
----
-
 ## AI Assistance Disclosure
 
-This project was built with AI assistance (Claude) for:
-- Architecture discussion and decision rationale
-- Scaffolding and boilerplate generation
+I built this project with significant use of AI (Claude Sonnet 4.6 to be precise). It was a deliberate choice as I use it for my day to day coding and Architecture decisions and tasks. Below is the description of how I've used the AI and made decision.
 
-The following were author's own decisions and design:
-- Technology choices and trade-off reasoning
-- Layer structure and naming conventions
-- Test case design
-- All implementation logic within each module
+**What I did**
+- Decided to go with FastAPI with SQLite after careful consideration and tradeoffs, django would've been too heavy, pure python would've been too much "re-inventing the wheel".
+- Iterated for finalising the architecture, scaffolding, naming convention. 
+- All the logic, coding style, modularity in code. Also key decision within each API to implement.
+- In `/search` API I've used the exact match so that if the search is for the key word "shop", then the paragraph with "grasshopper" should not be selected. My suggestion: we should also have type of search option just like we have in our coding IDEs (contains, case-match, exact-word).
+- In `/dictionary` I hardcoded a list of 50 stop-words, as they'll always be more present than any other words. In production env, I would prefere using some library to keep track of such words.
+- Decided to keep the lifespan approach for `AsyncClient` after discussing the tradeoffs (connection pooling, lifecycle correctness)
+- Preferred top-down approach for implementation (routes first, services second, repository last), as the scope and requirements were specifically for the APIs.
+- Review the code, check the design choices, implementation sync with the architecture decisions made above.
+
+**What did AI do**
+- Created the decided repo structure, scaffolding.
+- Implemented the code as per the decided architecture and tradeoffs above.
+- Wrote all the test cases.
+- Created Dockerfile, docker-compose.yml, `.gitignore`, `.dockerignore`
+- Updated README file
+
+**What I would've done if I had more time**
+- Asked more questions about scale, what RPM/RPS is required, uptime requirements, infra preferences etc.
+- Used PostgreSQL as the DB - and depending on the above point, I would've decided that should it be multi AZ, read-write, or other architecture.
+- CI/CD pipeline. This is usually my first preference, once we decide on the infra, this is the first thing I do.
+- Used AI more heavily, more time discussing the trade-offs of architecture choices.
+
+**Why this approach:**
+AI assistance was used to move fast on predictable, structural work — scaffolding, boilerplate, and test harness — while keeping architectural decisions and code review in human hands.
+
+## **Note**
+In this README, this section `AI Assistance Disclosure` is completely written by me, all other things were written by AI.
