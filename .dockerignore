@@ -1,0 +1,33 @@
+# Git
+.git/
+.gitignore
+
+# Local environment & secrets
+.env
+.venv/
+
+# Local SQLite data (volume-mounted at runtime, never baked into the image)
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Tests (not needed at runtime)
+tests/
+pytest.ini
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Docs & tooling
+*.md
+.dockerignore
+docker-compose.yml
+
+# OS
+.DS_Store
